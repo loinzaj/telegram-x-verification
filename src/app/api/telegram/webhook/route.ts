@@ -1,0 +1,55 @@
+import { handleTelegramUpdate } from "@/lib/bot-handler";
+import { supabaseRepositoryFromEnv } from "@/lib/supabase-server";
+import {
+  isValidTelegramWebhookSecret,
+  TelegramBotClient,
+  type TelegramUpdate,
+} from "@/lib/telegram";
+import { twitterApiClientFromEnv } from "@/lib/twitterapi";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+export async function POST(request: Request): Promise<Response> {
+  const providedSecret = request.headers.get("x-telegram-bot-api-secret-token");
+  if (
+    !isValidTelegramWebhookSecret(
+      providedSecret,
+      process.env.TELEGRAM_WEBHOOK_SECRET,
+    )
+  ) {
+    return Response.json({ ok: false }, { status: 401 });
+  }
+
+  let update: TelegramUpdate;
+  try {
+    update = (await request.json()) as TelegramUpdate;
+  } catch {
+    return Response.json({ ok: false }, { status: 400 });
+  }
+
+  try {
+    const repository = supabaseRepositoryFromEnv();
+    const api = twitterApiClientFromEnv(process.env, {
+      onUsage: (event) => repository.logApiUsage(event),
+    });
+    const messenger = new TelegramBotClient(
+      process.env.TELEGRAM_BOT_TOKEN ?? "",
+    );
+    await handleTelegramUpdate(update, {
+      repository,
+      api,
+      messenger,
+      appBaseUrl: process.env.APP_BASE_URL,
+    });
+  } catch (error) {
+    // Return 200 after authentication so Telegram does not retry the same
+    // update forever. Log only a safe message, never secrets or payloads.
+    console.error(
+      "Telegram webhook handling failed:",
+      error instanceof Error ? error.message : "unknown error",
+    );
+  }
+
+  return Response.json({ ok: true });
+}

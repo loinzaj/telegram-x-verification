@@ -1,0 +1,165 @@
+"use client";
+
+import { useSearchParams } from "next/navigation";
+import { FormEvent, useState } from "react";
+import { Notice, Spinner, StepProgress } from "@/components/ui";
+
+export function normalizeXUsername(input: string): string {
+  return input
+    .trim()
+    .replace(/^https?:\/\/(www\.)?(x|twitter)\.com\//i, "")
+    .replace(/^@/, "")
+    .split(/[/?#]/)[0];
+}
+
+export function isValidXUsername(username: string): boolean {
+  return /^[A-Za-z0-9_]{1,15}$/.test(username);
+}
+
+export function VerifyForm() {
+  const searchParams = useSearchParams();
+  const token = searchParams.get("token") ?? "";
+  const hasToken = Boolean(token);
+  const [username, setUsername] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [checking, setChecking] = useState(false);
+  const [submitted, setSubmitted] = useState<string | null>(null);
+  const [result, setResult] = useState<{ ok: boolean; message: string; ownershipCode?: string; instructions?: string } | null>(null);
+
+  async function onSubmit(event: FormEvent) {
+    event.preventDefault();
+    const normalized = normalizeXUsername(username);
+    if (!isValidXUsername(normalized)) {
+      setError("Enter a valid X username: 1–15 letters, numbers, or underscores. Example: mood_67_");
+      setSubmitted(null);
+      return;
+    }
+    if (!token) {
+      setError("Open this page from the Telegram bot's secure one-time link.");
+      return;
+    }
+    setError(null);
+    setChecking(true);
+    try {
+      const response = await fetch("/api/verify/submit", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ token, username: normalized }),
+      });
+      const body = await response.json();
+      setResult(body);
+      setSubmitted(normalized);
+    } catch {
+      setResult({ ok: false, message: "Unable to Verify right now. Please try again." });
+    } finally {
+      setChecking(false);
+    }
+  }
+
+  async function onVerifyOwnership() {
+    setChecking(true);
+    try {
+      const response = await fetch("/api/verify/ownership", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ token }),
+      });
+      setResult(await response.json());
+    } catch {
+      setResult({ ok: false, message: "Unable to Verify ownership right now." });
+    } finally {
+      setChecking(false);
+    }
+  }
+
+  return (
+    <div className="grid gap-6 lg:grid-cols-5">
+      <form onSubmit={onSubmit} className="card lg:col-span-3" noValidate>
+        <h2 className="text-xl font-bold">Verify X Account</h2>
+        <p className="mt-2 text-sm text-neutral-600 dark:text-neutral-400">
+          Enter the X username you want to link to your Telegram account. It
+          must follow <strong>@mood_67_</strong> and be at least 30 days old.
+        </p>
+
+        <div className="mt-6">
+          <label htmlFor="x-username" className="label">
+            X username
+          </label>
+          <div className="relative">
+            <span aria-hidden="true" className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-neutral-500">
+              @
+            </span>
+            <input
+              id="x-username"
+              name="x-username"
+              className="input !pl-9"
+              placeholder="your_x_username"
+              autoComplete="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              value={username}
+              onChange={(event) => setUsername(event.target.value)}
+              aria-invalid={Boolean(error)}
+              aria-describedby={error ? "x-username-error" : undefined}
+            />
+          </div>
+          {error && (
+            <p id="x-username-error" role="alert" className="mt-2 text-sm font-medium text-red-600 dark:text-red-400">
+              {error}
+            </p>
+          )}
+        </div>
+
+        <button type="submit" className="btn-primary mt-6 w-full sm:w-auto" disabled={checking}>
+          {checking ? <Spinner label="Checking" /> : "Start verification"}
+        </button>
+
+        <div className="mt-6 grid gap-4">
+          {hasToken ? (
+            <Notice tone="success" title="Secure bot link detected">
+              This page was opened with a one-time link from the Telegram bot.
+              Your Telegram identity will be confirmed by the server — you
+              never type your Telegram ID here.
+            </Notice>
+          ) : (
+            <Notice tone="warning" title="Start from the Telegram bot">
+              For live verification, open this page from the bot&apos;s secure
+              one-time link. That is how the server knows which Telegram
+              account is verifying.
+            </Notice>
+          )}
+
+          {result && (
+            <Notice tone={result.ok ? "success" : "warning"} title={submitted ? `@${submitted}` : "Verification"}>
+              {result.message}
+              {result.ownershipCode && (
+                <>
+                  {" "}Put this code in your X bio: <code>{result.ownershipCode}</code>
+                  <button type="button" className="btn-primary mt-4" onClick={onVerifyOwnership} disabled={checking}>
+                    Verify Ownership
+                  </button>
+                </>
+              )}
+            </Notice>
+          )}
+        </div>
+      </form>
+
+      <aside className="card lg:col-span-2">
+        <h2 className="mb-5 text-xl font-bold">Verification progress</h2>
+        <StepProgress activeStep={0} />
+        <div className="mt-6 rounded-xl bg-neutral-100/80 p-4 text-sm dark:bg-neutral-800/80">
+          <p className="font-semibold">Ownership step</p>
+          <p className="mt-1 text-neutral-600 dark:text-neutral-400">
+            You will put a temporary code like{" "}
+            <code className="rounded border border-line bg-white px-1.5 py-0.5 font-mono text-xs text-ink dark:border-line-dark dark:bg-charcoal dark:text-white">
+              XV-XXXX-XXXX-XXXX
+            </code>{" "}
+            in your X bio. It expires in 30 minutes, works once, and must match
+            your permanent X User ID.
+          </p>
+        </div>
+      </aside>
+    </div>
+  );
+}

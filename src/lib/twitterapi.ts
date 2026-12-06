@@ -535,7 +535,7 @@ export function twitterApiClientFromEnv(
   overrides: Omit<TwitterApiClientOptions, "apiKey"> = {},
 ): TwitterApiClient {
   return new TwitterApiClient({
-    apiKey: env.TWITTERAPI_IO_KEY ?? "",
+    apiKey: (env.TWITTERAPI_IO_KEY ?? "").trim(),
     costs: apiCostsFromEnv(env),
     minRequestIntervalMs: parseEnvNumber(
       env.TWITTERAPI_MIN_REQUEST_INTERVAL_MS,

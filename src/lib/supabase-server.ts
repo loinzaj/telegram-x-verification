@@ -32,8 +32,8 @@ export class SupabaseServerRepository implements BotRepository {
     if (!options.url || !options.serviceRoleKey) {
       throw new Error("Supabase server environment is not configured.");
     }
-    this.baseUrl = `${options.url.replace(/\/$/, "")}/rest/v1`;
-    this.serviceRoleKey = options.serviceRoleKey;
+    this.baseUrl = `${options.url.trim().replace(/\/+$/, "").replace(/\/rest\/v1$/, "")}/rest/v1`;
+    this.serviceRoleKey = options.serviceRoleKey.trim();
     this.fetchFn = options.fetchFn ?? fetch;
   }
 
@@ -457,10 +457,20 @@ export class SupabaseServerRepository implements BotRepository {
       body: options.body ? JSON.stringify(options.body) : undefined,
       cache: "no-store",
     });
-    if (!response.ok) {
-      throw new Error(`Supabase request failed with HTTP ${response.status}.`);
-    }
     const text = await response.text();
+    if (!response.ok) {
+      // Safe diagnostic: PostgREST code/message only, never keys or payloads.
+      let detail = "";
+      try {
+        const parsed = JSON.parse(text) as { code?: string; message?: string };
+        detail = [parsed.code, parsed.message].filter(Boolean).join(": ");
+      } catch {
+        detail = "";
+      }
+      throw new Error(
+        `Supabase request failed with HTTP ${response.status}${detail ? ` (${detail})` : ""}.`,
+      );
+    }
     return (text ? JSON.parse(text) : null) as T;
   }
 }

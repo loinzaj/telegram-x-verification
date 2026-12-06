@@ -8,7 +8,7 @@ export default function VerifyPage() {
       <PageHeading
         eyebrow="Verify X Account"
         title="Link your X account to Telegram"
-        description="One X account, one Telegram account. Your X account must be 30+ days old, follow @mood_67_, and prove ownership with a temporary bio code."
+        description="One X account, one Telegram account. Your X account must be 30+ days old, and follow @mood_67_."
       />
       <Suspense fallback={<Spinner label="Loading verification" />}>
         <VerifyForm />

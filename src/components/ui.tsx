@@ -68,7 +68,6 @@ export const VERIFICATION_STEPS = [
   "Account is 30+ days old",
   "Follows @mood_67_",
   "Not linked to another Telegram account",
-  "Ownership proven with bio code",
 ] as const;
 
 /** Progress indicator. `activeStep` is 0-based; steps before it are done. */

@@ -154,17 +154,6 @@ export function VerifyForm() {
       <aside className="card lg:col-span-2">
         <h2 className="mb-5 text-xl font-bold">Verification progress</h2>
         <StepProgress activeStep={0} />
-        <div className="mt-6 rounded-xl bg-neutral-100/80 p-4 text-sm dark:bg-neutral-800/80">
-          <p className="font-semibold">Ownership step</p>
-          <p className="mt-1 text-neutral-600 dark:text-neutral-400">
-            You will put a temporary code like{" "}
-            <code className="rounded border border-line bg-white px-1.5 py-0.5 font-mono text-xs text-ink dark:border-line-dark dark:bg-charcoal dark:text-white">
-              XV-XXXX-XXXX-XXXX
-            </code>{" "}
-            in your X bio. It expires in 30 minutes, works once, and must match
-            your permanent X User ID.
-          </p>
-        </div>
       </aside>
     </div>
   );

@@ -30,9 +30,20 @@ export async function POST(request: Request): Promise<Response> {
 
   try {
     const repository = supabaseRepositoryFromEnv();
-    const api = twitterApiClientFromEnv(process.env, {
-      onUsage: (event) => repository.logApiUsage(event),
-    });
+    // Lazy: /start, /help and /status must reply even before the X API key
+    // is configured. The client is only constructed on first X API use,
+    // where a missing key surfaces as Unable to Verify.
+    let client: ReturnType<typeof twitterApiClientFromEnv> | null = null;
+    const getClient = () =>
+      (client ??= twitterApiClientFromEnv(process.env, {
+        onUsage: (event) => repository.logApiUsage(event),
+      }));
+    const api = {
+      getProfileByUsername: (username: string) =>
+        getClient().getProfileByUsername(username),
+      checkFollowRelationship: (source: string, target: string) =>
+        getClient().checkFollowRelationship(source, target),
+    };
     const messenger = new TelegramBotClient(
       process.env.TELEGRAM_BOT_TOKEN ?? "",
     );

@@ -128,8 +128,8 @@ export async function submitWebsiteXUsername(
     x_created_at: eligibility.accountCreatedAt?.toISOString() ?? null,
     x_is_protected: eligibility.profile?.isProtected ?? null,
     status: eligibility.status,
-    age_check_status: eligibility.checks.age,
-    follow_check_status: eligibility.checks.follow,
+    age_check_status: eligibility.checks.age === "not_checked" ? "pending" : eligibility.checks.age,
+    follow_check_status: eligibility.checks.follow === "not_checked" ? "pending" : eligibility.checks.follow,
     last_error_code: eligibility.eligible ? null : eligibility.reasonCode,
     last_error_message: eligibility.eligible ? null : eligibility.message,
     metadata: {

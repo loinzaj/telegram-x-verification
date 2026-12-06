@@ -47,7 +47,7 @@ export class SupabaseServerRepository implements BotRepository {
         first_name: user.first_name ?? "",
         last_name: user.last_name ?? null,
         language_code: user.language_code ?? null,
-        is_premium: user.is_premium ?? null,
+        is_premium: user.is_premium ?? false,
         last_seen_at: new Date().toISOString(),
       },
     });

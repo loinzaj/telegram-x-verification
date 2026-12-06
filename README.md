@@ -87,3 +87,5 @@ available, and estimated costs.
 - Phase 10 test report: `docs/PHASE-10-TEST-REPORT.md`
 
 - Deployment guide: `docs/DEPLOYMENT-GUIDE.md`
+
+<!-- redeploy after env update 2026-12-06 -->

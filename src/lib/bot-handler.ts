@@ -125,7 +125,7 @@ export async function handleTelegramUpdate(
   if (command === "start") {
     await deps.messenger.sendMessage(
       chatId,
-      "Welcome to X Verification.\n\nYour X account must be at least 30 days old, follow our official X account, and prove ownership with a temporary bio code. One X account can link to only one Telegram account.",
+      "Welcome to SixtySaven🔥.\n\nYour X account must be at least 30 days old, follow our official X account, and prove ownership with a temporary bio code. One X account can link to only one Telegram account.",
       [[
         { text: "Verify X Account", callback_data: "start_verify" },
         { text: "Check Status", callback_data: "status" },

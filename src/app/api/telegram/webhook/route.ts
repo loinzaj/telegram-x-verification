@@ -51,7 +51,7 @@ export async function POST(request: Request): Promise<Response> {
       repository,
       api,
       messenger,
-      appBaseUrl: process.env.APP_BASE_URL,
+      appBaseUrl: process.env.WEBSITE_BASE_URL ?? "https://sixtysaven-verify.netlify.app",
     });
   } catch (error) {
     // Return 200 after authentication so Telegram does not retry the same

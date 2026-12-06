@@ -170,26 +170,42 @@ export async function submitWebsiteXUsername(
     };
   }
 
-  const issued = await issueOwnershipCode(
+  await repository.updateSession(session.id, {
+    ownership_status: "verified",
+    ownership_verified_x_user_id: eligibility.profile.id,
+    ownership_verified_at: now.toISOString(),
+    status: "ownership_verified",
+  });
+  const claim = await claimVerifiedXAccount(
     {
       verificationSessionId: session.id,
       telegramUserId: session.telegramUserId,
+      telegramUsername: null,
+      telegramFirstName: "",
       xUserId: eligibility.profile.id,
       xUsername: eligibility.profile.username,
+      xDisplayName: eligibility.profile.displayName,
+      xCreatedAt: eligibility.accountCreatedAt ?? now,
+      xIsProtected: eligibility.profile.isProtected,
+      ownershipVerifiedAt: now,
     },
     repository,
-    now,
   );
-  if (!issued.ok || !issued.code) {
-    return { ok: false as const, status: issued.reasonCode, message: issued.message };
+  if (claim.canContinue) {
+    await repository.updateSession(session.id, {
+      status: "fully_verified",
+      completed_at: now.toISOString(),
+      website_token_used_at: now.toISOString(),
+    });
   }
   return {
-    ok: true as const,
-    status: "follow_passed",
-    message: `Eligibility passed for @${eligibility.profile.username}.`,
-    ownershipCode: issued.code,
-    instructions: issued.instructions,
-    expiresAt: issued.expiresAt?.toISOString(),
+    ok: claim.canContinue,
+    status: claim.status,
+    message: claim.canContinue
+      ? `Verification successful ✅ @${eligibility.profile.username} is now linked to your Telegram account.`
+      : claim.message,
+    telegramUserId: session.telegramUserId,
+    xUsername: eligibility.profile.username,
   };
 }
 

@@ -139,7 +139,7 @@ test("start/help/status commands respond", async () => {
   assert.match(sent[2].text, /Not verified/);
 });
 
-test("full bot flow: verify, username, ownership, claim", async () => {
+test("full bot flow: verify, username, claim", async () => {
   const ctx = setup();
   await handleTelegramUpdate(update("/verify"), ctx.deps);
   assert.match(ctx.sent.at(-1).text, /Send your X username/);
@@ -149,30 +149,8 @@ test("full bot flow: verify, username, ownership, claim", async () => {
   );
 
   await handleTelegramUpdate(update("@alice"), ctx.deps);
-  assert.match(ctx.sent.at(-1).text, /Eligibility passed/);
-  assert.ok(ctx.getIssuedCode());
-  assert.equal(
-    ctx.getChallenge().codeHash,
-    hashOwnershipCode(ctx.getIssuedCode()),
-  );
-
-  await handleTelegramUpdate(
-    {
-      update_id: 2,
-      callback_query: {
-        id: "cb1",
-        from: { id: 111, first_name: "Alice" },
-        message: {
-          message_id: 2,
-          chat: { id: 111, type: "private" },
-        },
-        data: "verify_ownership:session-1",
-      },
-    },
-    ctx.deps,
-  );
   assert.equal(ctx.calls.claim, 1);
-  assert.match(ctx.sent.at(-1).text, /verified and linked/);
+  assert.match(ctx.sent.at(-1).text, /Verification successful/);
 });
 
 test("Supabase adapter uses service-role headers and duplicate query", async () => {

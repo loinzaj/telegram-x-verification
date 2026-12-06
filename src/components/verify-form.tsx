@@ -82,6 +82,12 @@ export function VerifyForm() {
         </p>
 
         <div className="mt-6">
+          <p className="label">Step 1 — Follow this account</p>
+          <a className="btn-secondary inline-flex w-full justify-center" href="https://x.com/mood_67_" target="_blank" rel="noreferrer">Follow @mood_67_ on X</a>
+        </div>
+
+        <div className="mt-6">
+          <p className="label">Step 2 — Submit your username</p>
           <label htmlFor="x-username" className="label">
             X username
           </label>
@@ -110,7 +116,6 @@ export function VerifyForm() {
           )}
         </div>
 
-        <a className="btn-secondary mt-6 mr-3 inline-flex w-full justify-center sm:w-auto" href="https://x.com/mood_67_" target="_blank" rel="noreferrer">Follow @mood_67_ on X</a>
         <button type="submit" className="btn-primary mt-6 w-full sm:w-auto" disabled={checking}>
           {checking ? <Spinner label="Checking" /> : "Start verification"}
         </button>

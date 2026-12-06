@@ -263,28 +263,32 @@ async function handleUsername(
     return;
   }
 
-  const issued = await issueOwnershipCode(
+  await deps.repository.updateSession(session.id, {
+    ownership_status: "verified",
+    ownership_verified_x_user_id: eligibility.profile.id,
+    ownership_verified_at: now.toISOString(),
+    status: "ownership_verified",
+  });
+  const claim = await claimVerifiedXAccount(
     {
       verificationSessionId: session.id,
       telegramUserId: user.id,
+      telegramUsername: user.username ?? null,
+      telegramFirstName: user.first_name ?? "",
       xUserId: eligibility.profile.id,
       xUsername: eligibility.profile.username,
+      xDisplayName: eligibility.profile.displayName,
+      xCreatedAt: eligibility.accountCreatedAt ?? now,
+      xIsProtected: eligibility.profile.isProtected,
+      ownershipVerifiedAt: now,
     },
     deps.repository,
-    now,
   );
-  if (!issued.ok || !issued.code) {
-    await deps.messenger.sendMessage(chatId, issued.message);
-    return;
-  }
-
   await deps.messenger.sendMessage(
     chatId,
-    `Eligibility passed for @${eligibility.profile.username}.\n\n${issued.instructions}`,
-    [[{
-      text: "Verify Ownership",
-      callback_data: `verify_ownership:${session.id}`,
-    }]],
+    claim.canContinue
+      ? `Verification successful ✅\n@${eligibility.profile.username} is now linked to your Telegram account.`
+      : claim.message,
   );
 }
 

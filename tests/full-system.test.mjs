@@ -123,7 +123,7 @@ function setup(options = {}) {
   };
 }
 
-test("mocked website journey: token, eligibility, ownership, link, status, token reuse blocked", async () => {
+test("mocked website journey: token, eligibility, link, status, token reuse blocked", async () => {
   const ctx = setup();
   const initial = await getWebsiteSessionStatus(TOKEN, ctx.repository, NOW);
   assert.equal(initial.ok, true);
@@ -132,14 +132,8 @@ test("mocked website journey: token, eligibility, ownership, link, status, token
     TOKEN, "@alice", ctx.repository, ctx.api, NOW,
   );
   assert.equal(submitted.ok, true);
-  assert.match(submitted.ownershipCode, /^XV-/);
-  ctx.setIssuedCode(submitted.ownershipCode);
-
-  const verified = await verifyWebsiteOwnership(
-    TOKEN, ctx.repository, ctx.api, NOW,
-  );
-  assert.equal(verified.ok, true);
-  assert.equal(verified.status, "fully_verified");
+  assert.equal(submitted.status, "fully_verified");
+  assert.match(submitted.message, /Verification successful/);
   assert.equal(ctx.calls.claim, 1);
 
   const reused = await getWebsiteSessionStatus(TOKEN, ctx.repository, NOW);

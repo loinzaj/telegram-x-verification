@@ -18,7 +18,7 @@ export function isValidXUsername(username: string): boolean {
 
 const CONFETTI_COLORS = ["#22c55e", "#f59e0b", "#3b82f6", "#ec4899", "#a855f7"];
 
-function SuccessAnimation({ message }: { message: string }) {
+function SuccessAnimation({ message, onClose }: { message: string; onClose: () => void }) {
   const confetti = Array.from({ length: 30 }, (_, i) => ({
     left: `${(i * 37) % 100}%`,
     background: CONFETTI_COLORS[i % CONFETTI_COLORS.length],
@@ -26,6 +26,7 @@ function SuccessAnimation({ message }: { message: string }) {
   }));
   return (
     <div className="success-stage" role="status" aria-label={message}>
+      <button type="button" className="success-close" onClick={onClose} aria-label="Close">✕</button>
       {confetti.map((style, i) => (
         <span key={i} className="success-confetti" style={style} aria-hidden="true" />
       ))}
@@ -164,7 +165,7 @@ export function VerifyForm() {
             </Notice>
           )}
 
-          {result?.ok && <SuccessAnimation message={result.message} />}
+          {result?.ok && <SuccessAnimation message={result.message} onClose={() => setResult(null)} />}
 
           {result && !result.ok && (
             <Notice tone="warning" title={submitted ? `@${submitted}` : "Verification"}>

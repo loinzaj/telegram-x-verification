@@ -109,11 +109,12 @@ function mapOutcome(outcome: DuplicateOutcome): DuplicateCheckResult {
         message: "This verification session has expired. Please start again.",
       };
     case "invalid_input":
+    default:
       return {
-        outcome,
+        outcome: "invalid_input",
         canContinue: false,
         status: "failed",
-        message: "Invalid verification information. Please start again.",
+        message: "Unable to Verify. Please try again later.",
       };
   }
 }

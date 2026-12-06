@@ -138,27 +138,55 @@ export class SupabaseServerRepository implements BotRepository {
     xUserId: string,
     telegramUserId: number,
   ): Promise<DuplicateOutcome> {
-    return this.rpc<DuplicateOutcome>("check_x_account_duplicate", {
-      p_x_user_id: xUserId,
-      p_telegram_user_id: telegramUserId,
-    });
+    const rows = await this.request<Row[]>(
+      `x_accounts?select=x_user_id,telegram_user_id&or=(x_user_id.eq.${encodeURIComponent(xUserId)},telegram_user_id.eq.${telegramUserId})&limit=5`,
+    );
+    const sameX = rows.find((r) => String(r.x_user_id) === xUserId);
+    if (sameX) {
+      return Number(sameX.telegram_user_id) === telegramUserId
+        ? "already_linked_same_user"
+        : "already_linked_other_user";
+    }
+    if (rows.length) return "telegram_already_linked";
+    return "available";
   }
 
   async claimVerifiedXAccount(
     input: ClaimVerifiedXAccountInput,
   ): Promise<DuplicateOutcome> {
-    return this.rpc<DuplicateOutcome>("claim_verified_x_account", {
-      p_verification_session_id: input.verificationSessionId,
-      p_telegram_user_id: input.telegramUserId,
-      p_telegram_username: input.telegramUsername,
-      p_telegram_first_name: input.telegramFirstName,
-      p_x_user_id: input.xUserId,
-      p_x_username: input.xUsername,
-      p_x_display_name: input.xDisplayName,
-      p_x_created_at: input.xCreatedAt.toISOString(),
-      p_x_is_protected: input.xIsProtected,
-      p_ownership_verified_at: input.ownershipVerifiedAt.toISOString(),
-    });
+    const dup = await this.checkDuplicate(input.xUserId, input.telegramUserId);
+    if (dup !== "available") return dup === "already_linked_same_user" ? "linked" : dup;
+    try {
+      await this.request("x_accounts", {
+        method: "POST",
+        headers: { Prefer: "return=minimal" },
+        body: {
+          x_user_id: input.xUserId,
+          telegram_user_id: input.telegramUserId,
+          x_username: input.xUsername,
+          username: input.xUsername,
+          x_display_name: input.xDisplayName,
+          display_name: input.xDisplayName,
+          x_created_at: input.xCreatedAt.toISOString(),
+          account_created_at: input.xCreatedAt.toISOString(),
+          x_is_protected: input.xIsProtected,
+          is_protected: input.xIsProtected,
+          verification_status: "fully_verified",
+          ownership_verified_at: input.ownershipVerifiedAt.toISOString(),
+          linked_at: new Date().toISOString(),
+          telegram_linked_at: new Date().toISOString(),
+          last_checked_at: new Date().toISOString(),
+        },
+      });
+    } catch {
+      return this.checkDuplicate(input.xUserId, input.telegramUserId);
+    }
+    await this.updateSession(input.verificationSessionId, {
+      status: "fully_verified",
+      completed_at: new Date().toISOString(),
+      website_token_used_at: new Date().toISOString(),
+    }).catch(() => undefined);
+    return "linked";
   }
 
   async issueOwnershipCode(input: {
@@ -168,13 +196,21 @@ export class SupabaseServerRepository implements BotRepository {
     codeHash: string;
     expiresAt: Date;
   }): Promise<IssueOwnershipOutcome> {
-    return this.rpc<IssueOwnershipOutcome>("issue_ownership_code", {
-      p_verification_session_id: input.verificationSessionId,
-      p_telegram_user_id: input.telegramUserId,
-      p_x_user_id: input.xUserId,
-      p_ownership_code_hash: input.codeHash,
-      p_expires_at: input.expiresAt.toISOString(),
+    const rows = await this.request<Row[]>(
+      `verification_sessions?select=id,telegram_user_id,x_user_id,status,age_check_status,follow_check_status,attempt_count&id=eq.${encodeURIComponent(input.verificationSessionId)}&limit=1`,
+    );
+    const row = rows[0];
+    if (!row) return "session_not_found";
+    if (Number(row.telegram_user_id) !== input.telegramUserId || String(row.x_user_id ?? "") !== input.xUserId) return "invalid_input";
+    if (!["passed", "not_required"].includes(String(row.age_check_status)) || !["passed", "not_required"].includes(String(row.follow_check_status))) return "verification_incomplete";
+    await this.updateSession(input.verificationSessionId, {
+      ownership_code_hash: input.codeHash,
+      ownership_code_expires_at: input.expiresAt.toISOString(),
+      ownership_code_used_at: null,
+      ownership_status: "pending",
+      attempt_count: Number(row.attempt_count ?? 0) + 1,
     });
+    return "issued";
   }
 
   async getOwnershipChallenge(
@@ -207,12 +243,22 @@ export class SupabaseServerRepository implements BotRepository {
     xUserId: string;
     codeHash: string;
   }): Promise<VerifyOwnershipOutcome> {
-    return this.rpc<VerifyOwnershipOutcome>("verify_ownership_code", {
-      p_verification_session_id: input.verificationSessionId,
-      p_telegram_user_id: input.telegramUserId,
-      p_x_user_id: input.xUserId,
-      p_ownership_code_hash: input.codeHash,
+    const challenge = await this.getOwnershipChallenge(input.verificationSessionId);
+    if (!challenge) return "session_not_found";
+    if (challenge.telegramUserId !== input.telegramUserId) return "invalid_input";
+    if (challenge.xUserId !== input.xUserId) return "identity_mismatch";
+    if (challenge.ownershipStatus === "verified") return "already_verified";
+    if (challenge.usedAt) return "code_already_used";
+    if (challenge.expiresAt.getTime() <= Date.now()) return "code_expired";
+    if (challenge.codeHash !== input.codeHash) return "code_mismatch";
+    await this.updateSession(input.verificationSessionId, {
+      ownership_status: "verified",
+      ownership_verified_x_user_id: input.xUserId,
+      ownership_verified_at: new Date().toISOString(),
+      ownership_code_used_at: new Date().toISOString(),
+      status: "ownership_verified",
     });
+    return "verified";
   }
 
   async recordOwnershipFailure(input: {
@@ -222,13 +268,17 @@ export class SupabaseServerRepository implements BotRepository {
     reasonCode: string;
     maxAttempts: number;
   }): Promise<RecordOwnershipFailureOutcome> {
-    return this.rpc<RecordOwnershipFailureOutcome>("record_ownership_failure", {
-      p_verification_session_id: input.verificationSessionId,
-      p_telegram_user_id: input.telegramUserId,
-      p_x_user_id: input.xUserId,
-      p_reason_code: input.reasonCode,
-      p_max_attempts: input.maxAttempts,
+    const rows = await this.request<Row[]>(
+      `verification_sessions?select=id,attempt_count,ownership_code_expires_at&id=eq.${encodeURIComponent(input.verificationSessionId)}&limit=1`,
+    );
+    if (!rows[0]) return "session_not_found";
+    const attempts = Number(rows[0].attempt_count ?? 0) + 1;
+    await this.updateSession(input.verificationSessionId, {
+      attempt_count: attempts,
+      last_error_code: input.reasonCode,
+      ownership_status: attempts >= input.maxAttempts ? "failed" : "pending",
     });
+    return "attempt_recorded";
   }
 
   async logApiUsage(event: ApiUsageEvent): Promise<void> {

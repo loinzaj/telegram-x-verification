@@ -175,21 +175,21 @@ test("full bot flow: verify, username, ownership, claim", async () => {
   assert.match(ctx.sent.at(-1).text, /verified and linked/);
 });
 
-test("Supabase adapter uses service-role headers and RPC path", async () => {
+test("Supabase adapter uses service-role headers and duplicate query", async () => {
   let seen;
   const repo = new SupabaseServerRepository({
     url: "https://project.supabase.co",
     serviceRoleKey: "service-role-test",
     fetchFn: async (url, init) => {
       seen = { url: String(url), init };
-      return new Response(JSON.stringify("available"), {
+      return new Response(JSON.stringify([]), {
         status: 200,
         headers: { "content-type": "application/json" },
       });
     },
   });
   assert.equal(await repo.checkDuplicate("999", 111), "available");
-  assert.match(seen.url, /\/rest\/v1\/rpc\/check_x_account_duplicate$/);
+  assert.match(seen.url, /\/rest\/v1\/x_accounts\?/);
   assert.equal(seen.init.headers.apikey, "service-role-test");
   assert.equal(seen.init.headers.Authorization, "Bearer service-role-test");
 });

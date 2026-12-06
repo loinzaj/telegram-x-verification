@@ -105,6 +105,14 @@ export async function submitWebsiteXUsername(
   const resolved = await resolveSession(token, repository, now);
   if (!resolved.ok) return resolved;
   const session = resolved.session;
+  const linked = await repository.getLinkedAccount(session.telegramUserId);
+  if (linked) {
+    return {
+      ok: false as const,
+      status: "duplicate_rejected",
+      message: `This X account is already linked to your Telegram account: @${linked.xUsername}. The same X account cannot be submitted again.`,
+    };
+  }
   const settings = await repository.getSettings();
   if (settings.apiVerificationPaused) {
     return {

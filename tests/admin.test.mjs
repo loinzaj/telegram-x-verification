@@ -21,7 +21,7 @@ const migration = readFileSync(
 test("admin password and HMAC session are secure", () => {
   assert.equal(isValidAdminPassword("correct", "correct"), true);
   assert.equal(isValidAdminPassword("wrong", "correct"), false);
-  const now = new Date("2026-12-06T00:00:00Z");
+  const now = new Date();
   const token = createAdminSessionToken("session-secret", now);
   assert.equal(isValidAdminSessionToken(token, "session-secret", now), true);
   assert.equal(isValidAdminSessionToken(`${token}x`, "session-secret", now), false);
@@ -51,7 +51,7 @@ test("low credits notify once through dedupe and do not pause", async () => {
     adminTelegramUserId: 111,
     repository,
     notifyAdmin: async () => { notifications += 1; },
-    now: new Date("2026-12-06T00:00:00Z"),
+    now: new Date(),
   };
   await checkCreditBalance(input);
   await checkCreditBalance(input);

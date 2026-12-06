@@ -183,7 +183,9 @@ async function startVerification(
     websiteTokenExpiresAt: new Date(now.getTime() + 30 * 60_000),
   });
 
-  const buttons: InlineKeyboardButton[][] = [];
+  const buttons: InlineKeyboardButton[][] = [
+    [{ text: "Follow @mood_67_ on X", url: "https://x.com/mood_67_" }],
+  ];
   if (deps.appBaseUrl) {
     buttons.push([{
       text: "Open verification website",

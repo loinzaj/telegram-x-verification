@@ -144,7 +144,7 @@ test("full bot flow: verify, username, ownership, claim", async () => {
   await handleTelegramUpdate(update("/verify"), ctx.deps);
   assert.match(ctx.sent.at(-1).text, /Send your X username/);
   assert.match(
-    ctx.sent.at(-1).buttons[0][0].url,
+    ctx.sent.at(-1).buttons[1][0].url,
     /\/verify\?token=/,
   );
 

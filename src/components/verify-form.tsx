@@ -78,7 +78,7 @@ export function VerifyForm() {
         <h2 className="text-xl font-bold">Verify X Account</h2>
         <p className="mt-2 text-sm text-neutral-600 dark:text-neutral-400">
           Enter the X username you want to link to your Telegram account. It
-          must follow <strong>@mood_67_</strong> and be at least 30 days old.
+          must follow <a className="font-semibold underline" href="https://x.com/mood_67_" target="_blank" rel="noreferrer">@mood_67_</a> and be at least 30 days old.
         </p>
 
         <div className="mt-6">
@@ -110,6 +110,7 @@ export function VerifyForm() {
           )}
         </div>
 
+        <a className="btn-secondary mt-6 mr-3 inline-flex w-full justify-center sm:w-auto" href="https://x.com/mood_67_" target="_blank" rel="noreferrer">Follow @mood_67_ on X</a>
         <button type="submit" className="btn-primary mt-6 w-full sm:w-auto" disabled={checking}>
           {checking ? <Spinner label="Checking" /> : "Start verification"}
         </button>

@@ -12,7 +12,8 @@ export async function POST(request: Request) {
     return Response.json(
       await submitWebsiteXUsername(String(body.token ?? ""), String(body.username ?? ""), repository, api),
     );
-  } catch {
+  } catch (error) {
+    console.error("Verify route failed:", error instanceof Error ? error.message : "unknown error");
     return Response.json({ ok: false, status: "unable_to_verify", message: "Verification service is not configured yet." }, { status: 503 });
   }
 }

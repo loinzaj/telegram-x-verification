@@ -16,6 +16,35 @@ export function isValidXUsername(username: string): boolean {
   return /^[A-Za-z0-9_]{1,15}$/.test(username);
 }
 
+const CONFETTI_COLORS = ["#22c55e", "#f59e0b", "#3b82f6", "#ec4899", "#a855f7"];
+
+function SuccessAnimation({ message }: { message: string }) {
+  const confetti = Array.from({ length: 30 }, (_, i) => ({
+    left: `${(i * 37) % 100}%`,
+    background: CONFETTI_COLORS[i % CONFETTI_COLORS.length],
+    animationDelay: `${0.5 + (i % 10) * 0.07}s`,
+  }));
+  return (
+    <div className="success-stage" role="status" aria-label={message}>
+      {confetti.map((style, i) => (
+        <span key={i} className="success-confetti" style={style} aria-hidden="true" />
+      ))}
+      <div className="success-badge">
+        <svg className="success-svg" viewBox="0 0 100 100" aria-hidden="true">
+          <circle cx="50" cy="50" r="42" />
+          <path d="M32 52 L45 65 L70 38" />
+        </svg>
+      </div>
+      <div className="success-letters" aria-hidden="true">
+        {"SUCCESS".split("").map((letter, i) => (
+          <i key={i} style={{ animationDelay: `${0.9 + i * 0.09}s` }}>{letter}</i>
+        ))}
+      </div>
+      <p className="mt-2 text-sm text-neutral-300">{message}</p>
+    </div>
+  );
+}
+
 export function VerifyForm() {
   const searchParams = useSearchParams();
   const token = searchParams.get("token") ?? "";
@@ -135,8 +164,10 @@ export function VerifyForm() {
             </Notice>
           )}
 
-          {result && (
-            <Notice tone={result.ok ? "success" : "warning"} title={submitted ? `@${submitted}` : "Verification"}>
+          {result?.ok && <SuccessAnimation message={result.message} />}
+
+          {result && !result.ok && (
+            <Notice tone="warning" title={submitted ? `@${submitted}` : "Verification"}>
               {result.message}
               {result.ownershipCode && (
                 <>

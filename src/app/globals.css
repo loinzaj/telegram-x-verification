@@ -152,3 +152,21 @@ body::after {
     @apply rounded-2xl border border-line bg-white/90 p-5 shadow-[0_12px_36px_rgba(0,0,0,0.045)] backdrop-blur-md dark:border-line-dark dark:bg-charcoal/90 dark:shadow-[0_12px_36px_rgba(0,0,0,0.22)] sm:p-6;
   }
 }
+
+
+/* Success animation: check draw + confetti + neon glow (H1 + 1) */
+.success-stage { position: relative; overflow: hidden; border-radius: 1rem; background: linear-gradient(170deg,#0a0a0a,#171717); color:#fff; padding: 1.75rem 1rem; text-align:center; }
+.success-confetti { position:absolute; top:0; width:8px; height:12px; opacity:0; animation: success-fall 1.7s ease-in forwards; }
+@keyframes success-fall { 0%{opacity:1;transform:translateY(-12px) rotate(0)} 100%{opacity:0;transform:translateY(230px) rotate(540deg)} }
+.success-badge { position:relative; z-index:1; margin:0 auto; width:88px; height:88px; border-radius:9999px; background:#111; display:flex; align-items:center; justify-content:center; animation: success-glow 1.8s ease-in-out infinite; }
+@keyframes success-glow { 0%,100%{box-shadow:0 0 0 0 rgba(74,222,128,.55)} 50%{box-shadow:0 0 48px 14px rgba(74,222,128,.55)} }
+.success-svg { width:64px; height:64px; }
+.success-svg circle { fill:none; stroke:#22c55e; stroke-width:5; stroke-linecap:round; stroke-dasharray:264; stroke-dashoffset:264; transform:rotate(-90deg); transform-origin:center; animation: success-draw .7s ease forwards; }
+.success-svg path { fill:none; stroke:#4ade80; stroke-width:7; stroke-linecap:round; stroke-linejoin:round; stroke-dasharray:60; stroke-dashoffset:60; animation: success-draw .45s .6s ease forwards; }
+@keyframes success-draw { to { stroke-dashoffset:0; } }
+.success-letters { margin-top:1rem; font-weight:800; letter-spacing:3px; font-size:1rem; }
+.success-letters i { font-style:normal; opacity:0; display:inline-block; animation: success-letter .5s forwards; }
+@keyframes success-letter { from{opacity:0;transform:translateY(16px) scale(.6)} to{opacity:1;transform:none} }
+@media (prefers-reduced-motion: reduce) {
+  .success-confetti,.success-badge,.success-svg circle,.success-svg path,.success-letters i { animation:none !important; opacity:1; stroke-dashoffset:0; }
+}

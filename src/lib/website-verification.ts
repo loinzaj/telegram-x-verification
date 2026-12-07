@@ -153,6 +153,16 @@ export async function submitWebsiteXUsername(
     };
   }
 
+  const byUsername = await repository.getLinkedByUsername?.(eligibility.profile.username);
+  if (byUsername) {
+    return {
+      ok: false as const,
+      status: "duplicate_rejected",
+      message: byUsername.telegramUserId === session.telegramUserId
+        ? "This X account is already linked to your Telegram account. The same X account cannot be submitted again."
+        : "This X account has already been used by another Telegram account.",
+    };
+  }
   const duplicate = await checkXAccountDuplicate(
     eligibility.profile.id,
     session.telegramUserId,

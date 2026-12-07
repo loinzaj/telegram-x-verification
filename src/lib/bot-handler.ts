@@ -51,6 +51,7 @@ export interface BotRepository
   upsertTelegramUser(user: TelegramUser): Promise<void>;
   getSettings(): Promise<EligibilitySettings>;
   getLinkedAccount(telegramUserId: number): Promise<LinkedAccount | null>;
+  getLinkedByUsername?(xUsername: string): Promise<(LinkedAccount & { telegramUserId: number }) | null>;
   getLatestSession(telegramUserId: number): Promise<BotSession | null>;
   createSession(input: {
     telegramUserId: number;
@@ -108,8 +109,22 @@ export async function handleTelegramUpdate(
       await handleOwnershipCheck(sessionId, user, chatId, deps, now());
       return;
     }
-    if (callback.data === "start_verify") {
-      await startVerification(user, chatId, deps, now());
+    if (callback.data === "start_verify" || callback.data === "verify_by_bot") {
+      await startVerification(user, chatId, deps, now(), "bot");
+      return;
+    }
+    if (callback.data === "verify_by_website") {
+      await startVerification(user, chatId, deps, now(), "website");
+      return;
+    }
+    if (callback.data?.startsWith("check_follow:")) {
+      const session = await deps.repository.getLatestSession(user.id);
+      const submitted = String(session?.metadata.submittedUsername ?? session?.submittedXUsername ?? "");
+      if (!session || session.id !== callback.data.slice("check_follow:".length) || !submitted) {
+        await deps.messenger.sendMessage(chatId, "This verification session has expired. Please use /start to start again.");
+        return;
+      }
+      await handleUsername(session, submitted, user, chatId, deps, now());
       return;
     }
     if (callback.data === "status") {
@@ -125,10 +140,10 @@ export async function handleTelegramUpdate(
   if (command === "start") {
     await deps.messenger.sendMessage(
       chatId,
-      "Welcome to SixtySaven.🔥\n\n<u>⚠️Verification required:</u>\nPlease linked your X (Twitter) account with @SixtySavenbot. Your X account must be at least 30 days old, follow our official X account, and prove ownership with a temporary bio code. One X account can link to only one Telegram account.",
+      "Welcome to X Verification.\n\nYour X account must be at least 30 days old and follow our official X account. One X account can link to only one Telegram account.",
       [[
-        { text: "Verify X Account", callback_data: "start_verify" },
-        { text: "Check Status", callback_data: "status" },
+        { text: "Verify by Bot", callback_data: "verify_by_bot" },
+        { text: "Verify by Website", callback_data: "verify_by_website" },
       ]],
     );
     return;
@@ -142,7 +157,10 @@ export async function handleTelegramUpdate(
     return;
   }
   if (command === "verify") {
-    await startVerification(user, chatId, deps, now());
+    await deps.messenger.sendMessage(chatId, "Choose how you want to verify:", [[
+      { text: "Verify by Bot", callback_data: "verify_by_bot" },
+      { text: "Verify by Website", callback_data: "verify_by_website" },
+    ]]);
     return;
   }
 
@@ -153,7 +171,16 @@ export async function handleTelegramUpdate(
     session.expiresAt.getTime() > now().getTime() &&
     text
   ) {
-    await handleUsername(session, text, user, chatId, deps, now());
+    const submitted = text.trim().replace(/^@/, "");
+    await deps.repository.updateSession(session.id, {
+      submitted_x_username: submitted,
+      metadata: { ...session.metadata, state: "awaiting_follow_check", submittedUsername: submitted },
+    });
+    await deps.messenger.sendMessage(
+      chatId,
+      `Your X username: @${submitted}\n\nAfter follow those account, please click on check.`,
+      [[{ text: "Check", callback_data: `check_follow:${session.id}` }]],
+    );
     return;
   }
 
@@ -165,6 +192,7 @@ async function startVerification(
   chatId: number,
   deps: BotHandlerDeps,
   now: Date,
+  mode: "bot" | "website" = "bot",
 ): Promise<void> {
   const linked = await deps.repository.getLinkedAccount(user.id);
   if (linked) {
@@ -183,21 +211,25 @@ async function startVerification(
     websiteTokenExpiresAt: new Date(now.getTime() + 30 * 60_000),
   });
 
-  const buttons: InlineKeyboardButton[][] = [
-    [{ text: "Follow @mood_67_ on X", url: "https://x.com/mood_67_" }],
-  ];
-  if (deps.appBaseUrl) {
-    buttons.push([{
-      text: "Open verification website",
-      url: `${deps.appBaseUrl.replace(/\/$/, "")}/verify?token=${websiteToken}`,
-    }]);
+  await deps.repository.updateSession(session.id, {
+    metadata: { state: "awaiting_x_username", mode },
+  });
+  if (mode === "website") {
+    const buttons: InlineKeyboardButton[][] = deps.appBaseUrl
+      ? [[{ text: "Open verification website", url: `${deps.appBaseUrl.replace(/\/$/, "")}/verify?token=${websiteToken}` }]]
+      : [];
+    await deps.messenger.sendMessage(
+      chatId,
+      "Open the verification website below.\n\nThe website link is one-time and expires in 30 minutes.",
+      buttons.length ? buttons : undefined,
+    );
+    return;
   }
   await deps.messenger.sendMessage(
     chatId,
-    "Send your X username, for example @yourname.\n\nThe website link is one-time and expires in 30 minutes. You can also continue here in Telegram.",
-    buttons.length ? buttons : undefined,
+    "First follow this account:\n@mood_67_\n\nThen send your X username, for example @yourname.",
+    [[{ text: "Follow @mood_67_ on X", url: "https://x.com/mood_67_" }]],
   );
-  void session;
 }
 
 async function handleUsername(
@@ -241,10 +273,28 @@ async function handleUsername(
   });
 
   if (!eligibility.eligible || !eligibility.profile) {
+    if (eligibility.checks.follow === "failed") {
+      await deps.messenger.sendMessage(
+        chatId,
+        "All account follow hoi nai. Please follow @mood_67_ first, then click Check again.",
+        [
+          [{ text: "Follow @mood_67_ on X", url: "https://x.com/mood_67_" }],
+          [{ text: "Check", callback_data: `check_follow:${session.id}` }],
+        ],
+      );
+      return;
+    }
     await deps.messenger.sendMessage(chatId, eligibility.message);
     return;
   }
 
+  const byUsername = await deps.repository.getLinkedByUsername?.(eligibility.profile.username);
+  if (byUsername) {
+    await deps.messenger.sendMessage(chatId, byUsername.telegramUserId === user.id
+      ? "This X account is already linked to your Telegram account. The same X account cannot be submitted again."
+      : "This X account has already been used by another Telegram account.");
+    return;
+  }
   const duplicate = await checkXAccountDuplicate(
     eligibility.profile.id,
     user.id,

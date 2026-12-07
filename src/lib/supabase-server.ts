@@ -82,6 +82,21 @@ export class SupabaseServerRepository implements BotRepository {
       : null;
   }
 
+  async getLinkedByUsername(xUsername: string) {
+    const safe = xUsername.replace(/^@/, "").replace(/[^A-Za-z0-9_]/g, "");
+    if (!safe) return null;
+    const rows = await this.request<Row[]>(
+      `x_accounts?select=x_user_id,x_username,username,telegram_user_id,linked_at&or=(x_username.ilike.${safe},username.ilike.${safe})&limit=1`,
+    );
+    const row = rows[0];
+    return row ? {
+      xUserId: String(row.x_user_id),
+      xUsername: String(row.x_username ?? row.username ?? safe),
+      telegramUserId: Number(row.telegram_user_id),
+      linkedAt: new Date(String(row.linked_at ?? Date.now())),
+    } : null;
+  }
+
   async getLatestSession(telegramUserId: number): Promise<BotSession | null> {
     const rows = await this.request<Row[]>(
       `verification_sessions?select=id,telegram_user_id,status,submitted_x_username,x_user_id,x_username,metadata,expires_at&telegram_user_id=eq.${telegramUserId}&order=created_at.desc&limit=1`,
@@ -154,6 +169,8 @@ export class SupabaseServerRepository implements BotRepository {
   async claimVerifiedXAccount(
     input: ClaimVerifiedXAccountInput,
   ): Promise<DuplicateOutcome> {
+    const byName = await this.getLinkedByUsername(input.xUsername);
+    if (byName) return byName.telegramUserId === input.telegramUserId ? "already_linked_same_user" : "already_linked_other_user";
     const dup = await this.checkDuplicate(input.xUserId, input.telegramUserId);
     if (dup !== "available") return dup === "already_linked_same_user" ? "linked" : dup;
     try {

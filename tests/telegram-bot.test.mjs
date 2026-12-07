@@ -139,16 +139,26 @@ test("start/help/status commands respond", async () => {
   assert.match(sent[2].text, /Not verified/);
 });
 
-test("full bot flow: verify, username, claim", async () => {
+test("full bot flow: verify by bot, username, check, claim", async () => {
   const ctx = setup();
-  await handleTelegramUpdate(update("/verify"), ctx.deps);
-  assert.match(ctx.sent.at(-1).text, /Send your X username/);
-  assert.match(
-    ctx.sent.at(-1).buttons[1][0].url,
-    /\/verify\?token=/,
-  );
+  await handleTelegramUpdate(update("/start"), ctx.deps);
+  assert.equal(ctx.sent.at(-1).buttons[0][0].text, "Verify by Bot");
+  assert.equal(ctx.sent.at(-1).buttons[0][1].text, "Verify by Website");
+
+  await handleTelegramUpdate({
+    update_id: 2,
+    callback_query: { id: "cb0", from: { id: 111, first_name: "Alice" }, message: { message_id: 2, chat: { id: 111, type: "private" } }, data: "verify_by_bot" },
+  }, ctx.deps);
+  assert.match(ctx.sent.at(-1).text, /send your X username/);
 
   await handleTelegramUpdate(update("@alice"), ctx.deps);
+  assert.match(ctx.sent.at(-1).text, /Your X username: @alice/);
+  assert.equal(ctx.sent.at(-1).buttons[0][0].text, "Check");
+
+  await handleTelegramUpdate({
+    update_id: 3,
+    callback_query: { id: "cb1", from: { id: 111, first_name: "Alice" }, message: { message_id: 3, chat: { id: 111, type: "private" } }, data: "check_follow:session-1" },
+  }, ctx.deps);
   assert.equal(ctx.calls.claim, 1);
   assert.match(ctx.sent.at(-1).text, /Verification successful/);
 });

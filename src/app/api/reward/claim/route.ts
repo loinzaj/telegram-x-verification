@@ -24,17 +24,22 @@ export async function POST(request: Request) {
     if (!session || session.status !== "fully_verified") {
       return NextResponse.json({ ok: false, message: "Reward is only for verified users. Verify your X account first." });
     }
-    if ((session.metadata as Record<string, unknown>)?.rewardClaimed) {
+    const meta = (session.metadata ?? {}) as Record<string, unknown>;
+    if (meta.rewardClaimed || meta.rewardState === "claimed") {
       return NextResponse.json({ ok: false, message: "Reward already claimed." });
+    }
+    if (meta.rewardState === "processing" && Date.now() - Number(meta.rewardProcessingAt ?? 0) < 120_000) {
+      return NextResponse.json({ ok: false, message: "Payment is processing. Please wait." });
     }
     const privateKey = (process.env.AVAX_PRIVATE_KEY ?? "").trim();
     if (!privateKey) {
       return NextResponse.json({ ok: false, message: "Reward wallet is not configured yet. Please try again later." });
     }
     await repo.updateSession(session.id, {
-      metadata: { ...session.metadata, rewardClaimed: true, rewardAddress: address },
+      metadata: { ...session.metadata, rewardState: "processing", rewardProcessingAt: Date.now(), rewardAddress: address },
     });
-    const { createWalletClient, http } = await import("viem");
+    try {
+    const { createWalletClient, createPublicClient, http } = await import("viem");
     const { privateKeyToAccount } = await import("viem/accounts");
     const { avalanche } = await import("viem/chains");
     const account = privateKeyToAccount(
@@ -51,11 +56,22 @@ export async function POST(request: Request) {
       functionName: "transfer",
       args: [address as `0x${string}`, REWARD_USDC],
     });
-    void txid;
+    const publicClient = createPublicClient({ chain: avalanche, transport: http() });
+    const receipt = await publicClient.waitForTransactionReceipt({ hash: txid, timeout: 60_000 });
+    if (receipt.status !== "success") throw new Error("Transaction reverted");
+    await repo.updateSession(session.id, {
+      metadata: { ...session.metadata, rewardState: "claimed", rewardClaimed: true, rewardAddress: address, rewardTxid: txid },
+    }).catch(() => undefined);
     return NextResponse.json({
       ok: true,
       message: "Reward send successful ✅",
     });
+    } catch (error) {
+      await repo.updateSession(session.id, {
+        metadata: { ...session.metadata, rewardState: "failed" },
+      }).catch(() => undefined);
+      throw error;
+    }
   } catch (error) {
     console.error("Reward claim failed:", error instanceof Error ? error.message : "unknown");
     return NextResponse.json({ ok: false, message: "Payment failed. Please try again later." });

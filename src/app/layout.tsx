@@ -6,7 +6,7 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "Telegram X Account Verification",
   description:
-   "Verify your X account through Telegram: 30+ days old, follows the target account, one-to-one linking, ownership proven.",
+   "Verify your X account through Telegram: 30+ days old, follows the target account, one-to-one linking.",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

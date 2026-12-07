@@ -12,7 +12,7 @@ const FEATURES = [
   },
   {
     title: "Ownership proof",
-    text: "Submitting a username is not enough. You prove ownership with a temporary code in your X bio that expires in 30 minutes and works once.",
+    text: "Your X account must be at least 30 days old and follow our official X account.",
   },
   {
     title: "Honest results",
@@ -33,7 +33,7 @@ export default function HomePage() {
         </h1>
         <p className="mt-4 max-w-2xl text-lg text-neutral-600 dark:text-neutral-300">
           Your X account must be at least 30 days old, follow{" "}
-          <strong>@mood_67_</strong>, and prove ownership. One X account can
+          <strong>@mood_67_</strong>. One X account can
           only ever link to one Telegram account.
         </p>
         <div className="mt-8 flex flex-wrap gap-3">

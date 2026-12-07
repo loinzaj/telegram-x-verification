@@ -11,7 +11,7 @@ const SECTIONS = [
   },
   {
     title: "What we never ask for",
-    text: "We never ask for your X password, Telegram password, API keys, or bot tokens. Ownership is proven with a temporary code in your X bio, not with your password.",
+    text: "We never ask for your X password, Telegram password, API keys, or bot tokens.",
   },
   {
     title: "Third-party services",
@@ -19,11 +19,11 @@ const SECTIONS = [
   },
   {
     title: "Security",
-    text: "Secrets stay on the server, website links from the bot are one-time and expire, ownership codes are stored only as hashes, and linked accounts are never released automatically — only an authorized admin can release or transfer a link, with an audit record.",
+    text: "Secrets stay on the server, website links from the bot are one-time and expire, linked accounts are never released automatically — only an authorized admin can release or transfer a link, with an audit record.",
   },
   {
     title: "Your choices",
-    text: "You can stop a verification at any time before it completes; the temporary code and link expire on their own. If you believe your account was linked by mistake, contact the administrator.",
+    text: "You can stop a verification at any time before it completes; the verification link expires on its own. If you believe your account was linked by mistake, contact the administrator.",
   },
 ];
 

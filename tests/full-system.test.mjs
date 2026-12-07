@@ -214,3 +214,12 @@ test("admin APIs are protected and responsive design hooks remain", () => {
   );
   assert.match(header, /md:hidden/);
 });
+
+test("reward claim marks processing, unmarks on failure, waits receipt", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const route = await readFile(new URL("../src/app/api/reward/claim/route.ts", import.meta.url), "utf8");
+  assert.match(route, /rewardState: "processing"/);
+  assert.match(route, /rewardState: "failed"/);
+  assert.match(route, /waitForTransactionReceipt/);
+  assert.doesNotMatch(route, /message: "Reward send successful ✅",\s*txid/);
+});

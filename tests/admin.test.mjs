@@ -59,7 +59,7 @@ test("low credits notify once through dedupe and do not pause", async () => {
   assert.equal(states.at(-1).paused, false);
 });
 
-test("exhausted credits pause; manual top-up balance resumes", async () => {
+test("zero recharge balance does not pause; balance check resumes", async () => {
   const states = [];
   const repository = {
     async createAdminNotification() { return true; },
@@ -72,8 +72,8 @@ test("exhausted credits pause; manual top-up balance resumes", async () => {
     adminTelegramUserId: 111,
     repository,
   });
-  assert.equal(exhausted.verificationAllowed, false);
-  assert.equal(states.at(-1).paused, true);
+  assert.equal(exhausted.verificationAllowed, true);
+  assert.equal(states.at(-1).paused, false);
 
   const resumed = await checkCreditBalance({
     remainingCredits: 50000,

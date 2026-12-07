@@ -38,10 +38,11 @@ test("balance decisions: ok, low, exhausted, unknown", () => {
   });
   assert.equal(decideFromBalance(100, 5_000).state, "low");
   assert.equal(decideFromBalance(100, 5_000).notifyAdmin, true);
+  // 0 recharge credits is not proof of exhaustion (bonus credits may exist).
   assert.deepEqual(decideFromBalance(0, 5_000), {
-    state: "exhausted",
-    verificationAllowed: false,
-    notifyAdmin: true,
+    state: "unknown",
+    verificationAllowed: true,
+    notifyAdmin: false,
   });
   // Unknown balance must not block on a guess or invent a number.
   assert.equal(decideFromBalance(null, 5_000).state, "unknown");

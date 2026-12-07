@@ -301,10 +301,13 @@ export class TwitterApiClient {
 
   private remainingCreditsFromBody(body: unknown): number | null {
     if (!isRecord(body)) return null;
-    const direct = body.recharge_credits;
-    const nested = isRecord(body.data) ? body.data.recharge_credits : undefined;
-    const value = typeof direct === "number" ? direct : nested;
-    return typeof value === "number" && Number.isFinite(value) && value >= 0
+    const src = isRecord(body.data) ? body.data : body;
+    // Provider balance splits recharge vs bonus credits; total is what matters.
+    const parts = [src.recharge_credits, src.bonus_credits, src.free_credits, src.credits]
+      .filter((v): v is number => typeof v === "number" && Number.isFinite(v) && v >= 0);
+    if (!parts.length) return null;
+    const value = parts.reduce((a, b) => a + b, 0);
+    return value >= 0
       ? value
       : null;
   }

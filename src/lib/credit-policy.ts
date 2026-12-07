@@ -39,7 +39,10 @@ export function decideFromBalance(
     return { state: "unknown", verificationAllowed: true, notifyAdmin: false };
   }
   if (remainingCredits <= 0) {
-    return { state: "exhausted", verificationAllowed: false, notifyAdmin: true };
+    // Balance API reports recharge credits; bonus credits may still exist,
+    // so 0 here is not proof of exhaustion. Real exhaustion surfaces as
+    // HTTP 402 during verification.
+    return { state: "unknown", verificationAllowed: true, notifyAdmin: false };
   }
   if (remainingCredits < lowBalanceThresholdCredits) {
     return { state: "low", verificationAllowed: true, notifyAdmin: true };

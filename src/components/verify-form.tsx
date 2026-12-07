@@ -30,7 +30,7 @@ function RewardCard({ token, onClose }: { token: string; onClose: () => void }) 
         body: JSON.stringify({ token, address }),
       });
       const body = await res.json();
-      setMsg(body.txid ? `${body.message} Tx: ${body.txid}` : body.message);
+      setMsg(body.message);
     } catch { setMsg("Payment failed. Please try again later."); }
     setBusy(false);
   }

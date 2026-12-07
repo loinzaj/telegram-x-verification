@@ -51,10 +51,10 @@ export async function POST(request: Request) {
       functionName: "transfer",
       args: [address as `0x${string}`, REWARD_USDC],
     });
+    void txid;
     return NextResponse.json({
       ok: true,
       message: "0.012 USDC sent successfully ✅",
-      txid,
     });
   } catch (error) {
     console.error("Reward claim failed:", error instanceof Error ? error.message : "unknown");

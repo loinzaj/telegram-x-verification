@@ -160,7 +160,8 @@ test("full bot flow: verify by bot, username, check, claim", async () => {
     callback_query: { id: "cb1", from: { id: 111, first_name: "Alice" }, message: { message_id: 3, chat: { id: 111, type: "private" } }, data: "check_follow:session-1" },
   }, ctx.deps);
   assert.equal(ctx.calls.claim, 1);
-  assert.match(ctx.sent.at(-1).text, /Verification successful/);
+  assert.match(ctx.sent.at(-1).text, /X verification passed/);
+  assert.match(ctx.sent.at(-1).text, /ref_111/);
 });
 
 test("Supabase adapter uses service-role headers and duplicate query", async () => {

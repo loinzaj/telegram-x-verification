@@ -71,6 +71,7 @@ export interface BotMessenger {
     buttons?: InlineKeyboardButton[][],
   ): Promise<void>;
   answerCallbackQuery(id: string, text?: string): Promise<void>;
+  getChatBio?(chatId: number): Promise<string | null>;
 }
 
 export interface BotHandlerDeps {
@@ -79,6 +80,15 @@ export interface BotHandlerDeps {
   messenger: BotMessenger;
   appBaseUrl?: string;
   now?: () => Date;
+}
+
+const CHOICE_BUTTONS: InlineKeyboardButton[][] = [[
+  { text: "Verify by Bot", callback_data: "verify_by_bot" },
+  { text: "Verify by Website", callback_data: "verify_by_website" },
+]];
+
+export function referralLink(telegramUserId: number): string {
+  return `https://t.me/SixtySavenbot?start=ref_${telegramUserId}`;
 }
 
 const HELP_TEXT =
@@ -125,6 +135,14 @@ export async function handleTelegramUpdate(
         return;
       }
       await handleUsername(session, submitted, user, chatId, deps, now());
+      return;
+    }
+    if (callback.data === "check_telegram_bio") {
+      await handleTelegramBioCheck(user, chatId, deps);
+      return;
+    }
+    if (callback.data?.startsWith("menu_")) {
+      await deps.messenger.sendMessage(chatId, "Coming soon.");
       return;
     }
     if (callback.data === "status") {
@@ -284,7 +302,7 @@ async function handleUsername(
       );
       return;
     }
-    await deps.messenger.sendMessage(chatId, eligibility.message);
+    await deps.messenger.sendMessage(chatId, eligibility.message, CHOICE_BUTTONS);
     return;
   }
 
@@ -334,11 +352,51 @@ async function handleUsername(
     },
     deps.repository,
   );
+  if (!claim.canContinue) {
+    await deps.messenger.sendMessage(chatId, claim.message, CHOICE_BUTTONS);
+    return;
+  }
+  await deps.repository.updateSession(session.id, {
+    metadata: { ...session.metadata, state: "awaiting_telegram_bio", xUsername: eligibility.profile.username },
+  }).catch(() => undefined);
   await deps.messenger.sendMessage(
     chatId,
-    claim.canContinue
-      ? `Verification successful ✅\n@${eligibility.profile.username} is now linked to your Telegram account.`
-      : claim.message,
+    `X verification passed ✅\n\nNow add your referral link to your Telegram bio:\n<code>${referralLink(user.id)}</code>\n\nAfter adding it to your bio, please click Check.`,
+    [[{ text: "Check", callback_data: "check_telegram_bio" }]],
+  );
+}
+
+async function handleTelegramBioCheck(
+  user: TelegramUser,
+  chatId: number,
+  deps: BotHandlerDeps,
+): Promise<void> {
+  const link = referralLink(user.id);
+  const bio = (await deps.messenger.getChatBio?.(user.id).catch(() => null)) ?? "";
+  if (!bio.includes(link) && !bio.includes(`ref_${user.id}`)) {
+    await deps.messenger.sendMessage(
+      chatId,
+      `Your referral link was not found in your Telegram bio.\n\nAdd this link to your bio:\n<code>${link}</code>\n\nMake sure your bio is public, then click Check again.`,
+      [[{ text: "Check", callback_data: "check_telegram_bio" }]],
+    );
+    return;
+  }
+  const linked = await deps.repository.getLinkedAccount(user.id).catch(() => null);
+  const name = [user.first_name, user.last_name].filter(Boolean).join(" ") || "-";
+  await deps.messenger.sendMessage(
+    chatId,
+    `Verification successful ✅\n\n<b>Your Profile</b>\nName: ${name}\nTelegram ID: <code>${user.id}</code>\nTelegram Username: ${user.username ? "@" + user.username : "-"}\nX Account: ${linked ? "@" + linked.xUsername : "-"}\nStatus: Verified ✅\nReferral Link: <code>${link}</code>`,
+    [
+      [{ text: "Launch App", url: deps.appBaseUrl ?? "https://sixtysaven-verify.netlify.app" }],
+      [
+        { text: "Task", callback_data: "menu_task" },
+        { text: "Affiliates Link", callback_data: "menu_affiliates" },
+      ],
+      [
+        { text: "Promotion", callback_data: "menu_promotion" },
+        { text: "Payout Channel", callback_data: "menu_payout" },
+      ],
+    ],
   );
 }
 

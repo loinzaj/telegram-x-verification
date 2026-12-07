@@ -59,10 +59,28 @@ export class TelegramBotClient {
     await this.call("sendMessage", {
       chat_id: chatId,
       text,
+      parse_mode: "HTML",
       ...(buttons
         ? { reply_markup: { inline_keyboard: buttons } }
         : {}),
     });
+  }
+
+  async getChatBio(chatId: number): Promise<string | null> {
+    const response = await this.fetchFn(
+      `https://api.telegram.org/bot${this.token}/getChat`,
+      {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ chat_id: chatId }),
+        cache: "no-store",
+      },
+    );
+    if (!response.ok) return null;
+    const data = (await response.json().catch(() => null)) as
+      | { result?: { bio?: string } }
+      | null;
+    return data?.result?.bio ?? null;
   }
 
   async answerCallbackQuery(callbackQueryId: string, text?: string): Promise<void> {

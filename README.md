@@ -93,3 +93,5 @@ available, and estimated costs.
 <!-- redeploy after key update 2 -->
 
 <!-- reward wallet configured -->
+
+<!-- avax reward wallet configured -->

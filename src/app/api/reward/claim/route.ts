@@ -4,13 +4,16 @@ import { SupabaseServerRepository } from "@/lib/supabase-server";
 
 export const dynamic = "force-dynamic";
 
+const USDC_AVALANCHE = "0xB97EF9Ef8734C71904D8002F8b6Bc66Dd9c48a6E" as const;
+const REWARD_USDC = 12000n; // 0.012 USDC (6 decimals)
+
 export async function POST(request: Request) {
   try {
     const body = (await request.json().catch(() => ({}))) as { token?: string; address?: string };
     const token = String(body.token ?? "");
     const address = String(body.address ?? "").trim();
-    if (!/^T[1-9A-HJ-NP-Za-km-z]{33}$/.test(address)) {
-      return NextResponse.json({ ok: false, message: "Enter a valid TRX address." });
+    if (!/^0x[0-9a-fA-F]{40}$/.test(address)) {
+      return NextResponse.json({ ok: false, message: "Enter a valid AVAX address." });
     }
     const repo = new SupabaseServerRepository({
       url: process.env.SUPABASE_URL ?? "",
@@ -24,24 +27,34 @@ export async function POST(request: Request) {
     if ((session.metadata as Record<string, unknown>)?.rewardClaimed) {
       return NextResponse.json({ ok: false, message: "Reward already claimed." });
     }
-    const privateKey = (process.env.TRON_PRIVATE_KEY ?? "").trim();
+    const privateKey = (process.env.AVAX_PRIVATE_KEY ?? "").trim();
     if (!privateKey) {
       return NextResponse.json({ ok: false, message: "Reward wallet is not configured yet. Please try again later." });
     }
-    // Mark claimed before sending to prevent double payment.
     await repo.updateSession(session.id, {
       metadata: { ...session.metadata, rewardClaimed: true, rewardAddress: address },
     });
-    const { TronWeb } = await import("tronweb");
-    const tronWeb = new TronWeb({ fullHost: "https://api.trongrid.io", privateKey });
-    const tx = await tronWeb.transactionBuilder.sendTrx(address, 50000);
-    const signed = await tronWeb.trx.sign(tx);
-    const result = await tronWeb.trx.sendRawTransaction(signed);
-    if (!result?.result) throw new Error("Tron broadcast failed");
+    const { createWalletClient, http } = await import("viem");
+    const { privateKeyToAccount } = await import("viem/accounts");
+    const { avalanche } = await import("viem/chains");
+    const account = privateKeyToAccount(
+      (privateKey.startsWith("0x") ? privateKey : `0x${privateKey}`) as `0x${string}`,
+    );
+    const client = createWalletClient({ account, chain: avalanche, transport: http() });
+    const txid = await client.writeContract({
+      address: USDC_AVALANCHE,
+      abi: [{
+        type: "function", name: "transfer", stateMutability: "nonpayable",
+        inputs: [{ name: "to", type: "address" }, { name: "amount", type: "uint256" }],
+        outputs: [{ name: "", type: "bool" }],
+      }],
+      functionName: "transfer",
+      args: [address as `0x${string}`, REWARD_USDC],
+    });
     return NextResponse.json({
       ok: true,
-      message: "0.05 TRX sent successfully ✅",
-      txid: signed.txID,
+      message: "0.012 USDC sent successfully ✅",
+      txid,
     });
   } catch (error) {
     console.error("Reward claim failed:", error instanceof Error ? error.message : "unknown");

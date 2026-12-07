@@ -3,7 +3,7 @@
     "next": "^16.5.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "tronweb": "^6.5.2"
+    "viem": "^2.58.10"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",

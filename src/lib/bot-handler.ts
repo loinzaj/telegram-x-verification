@@ -141,6 +141,10 @@ export async function handleTelegramUpdate(
       await handleTelegramBioCheck(user, chatId, deps);
       return;
     }
+    if (callback.data === "skip_telegram_bio") {
+      await sendProfile(user, chatId, deps);
+      return;
+    }
     if (callback.data?.startsWith("menu_")) {
       await deps.messenger.sendMessage(chatId, "Coming soon.");
       return;
@@ -374,14 +378,31 @@ async function handleTelegramBioCheck(
 ): Promise<void> {
   const link = referralLink(user.id);
   const bio = (await deps.messenger.getChatBio?.(user.id).catch(() => null)) ?? "";
-  if (!bio.includes(link) && !bio.includes(`ref_${user.id}`)) {
+  const bioLower = bio.toLowerCase();
+  const found =
+    bioLower.includes(link.toLowerCase()) ||
+    bioLower.includes(`ref_${user.id}`) ||
+    bioLower.includes("sixtysavenbot");
+  if (!found) {
     await deps.messenger.sendMessage(
       chatId,
       `Your referral link was not found in your Telegram bio.\n\nAdd this link to your bio:\n<code>${link}</code>\n\nMake sure your bio is public, then click Check again.`,
-      [[{ text: "Check", callback_data: "check_telegram_bio" }]],
+      [[
+        { text: "Check", callback_data: "check_telegram_bio" },
+        { text: "Skip this task", callback_data: "skip_telegram_bio" },
+      ]],
     );
     return;
   }
+  await sendProfile(user, chatId, deps);
+}
+
+async function sendProfile(
+  user: TelegramUser,
+  chatId: number,
+  deps: BotHandlerDeps,
+): Promise<void> {
+  const link = referralLink(user.id);
   const linked = await deps.repository.getLinkedAccount(user.id).catch(() => null);
   const name = [user.first_name, user.last_name].filter(Boolean).join(" ") || "-";
   await deps.messenger.sendMessage(

@@ -91,3 +91,5 @@ available, and estimated costs.
 <!-- redeploy after env update 2026-12-06 -->
 
 <!-- redeploy after key update 2 -->
+
+<!-- reward wallet configured -->

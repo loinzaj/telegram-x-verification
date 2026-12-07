@@ -162,7 +162,7 @@ export async function handleTelegramUpdate(
   if (command === "start") {
     await deps.messenger.sendMessage(
       chatId,
-      "Welcome to X Verification.<tg-emoji emoji-id='5222148368955877900'>🔥</tg-emoji>\n\nYour X account must be at least 30 days old and follow our official X account. One X account can link to only one Telegram account.",
+      "Welcome to X Verification.!<tg-emoji emoji-id='5222148368955877900'>🔥</tg-emoji>\n\nYour X account must be at least 30 days old and follow our official X account. One X account can link to only one Telegram account.",
       [[
         { text: "Verify by Bot", callback_data: "verify_by_bot" },
         { text: "Verify by Website", callback_data: "verify_by_website" },

@@ -216,7 +216,8 @@ async function startVerification(
   if (linked) {
     await deps.messenger.sendMessage(
       chatId,
-      `This X account is already linked to your Telegram account: @${linked.xUsername}`,
+      `This X account is already linked to your Telegram account: @${linked.xUsername}\n\nNow add your referral link to your Telegram bio:\n<code>${referralLink(user.id)}</code>\n\nAfter adding it to your bio, please click Check.`,
+      [[{ text: "Check", callback_data: "check_telegram_bio" }]],
     );
     return;
   }

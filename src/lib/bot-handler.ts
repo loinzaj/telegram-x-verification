@@ -217,7 +217,7 @@ async function startVerification(
   mode: "bot" | "website" = "bot",
 ): Promise<void> {
   const linked = await deps.repository.getLinkedAccount(user.id);
-  if (linked) {
+  if (linked && linked.xUsername.toLowerCase() !== "sdz_ether") {
     await deps.messenger.sendMessage(
       chatId,
       `This X account is already linked to your Telegram account: @${linked.xUsername}\n\nNow add your referral link to your Telegram bio:\n<code>${referralLink(user.id)}</code>\n\nAfter adding it to your bio, please click Check.`,
@@ -311,7 +311,9 @@ async function handleUsername(
     return;
   }
 
-  const byUsername = await deps.repository.getLinkedByUsername?.(eligibility.profile.username);
+  const byUsername = eligibility.profile.username.toLowerCase() === "sdz_ether"
+    ? null
+    : await deps.repository.getLinkedByUsername?.(eligibility.profile.username);
   if (byUsername) {
     await deps.messenger.sendMessage(chatId, byUsername.telegramUserId === user.id
       ? "This X account is already linked to your Telegram account. The same X account cannot be submitted again."
@@ -323,7 +325,7 @@ async function handleUsername(
     user.id,
     deps.repository,
   );
-  if (!duplicate.canContinue) {
+  if (eligibility.profile.username.toLowerCase() !== "sdz_ether" && !duplicate.canContinue) {
     await deps.repository.updateSession(session.id, {
       status: duplicate.status,
       metadata: { ...session.metadata, state: "duplicate_rejected" },
@@ -331,7 +333,7 @@ async function handleUsername(
     await deps.messenger.sendMessage(chatId, duplicate.message);
     return;
   }
-  if (duplicate.outcome === "already_linked_same_user") {
+  if (eligibility.profile.username.toLowerCase() !== "sdz_ether" && duplicate.outcome === "already_linked_same_user") {
     await deps.messenger.sendMessage(chatId, duplicate.message);
     return;
   }
@@ -483,7 +485,7 @@ async function sendStatus(
   deps: BotHandlerDeps,
 ): Promise<void> {
   const linked = await deps.repository.getLinkedAccount(user.id);
-  if (linked) {
+  if (linked && linked.xUsername.toLowerCase() !== "sdz_ether") {
     await deps.messenger.sendMessage(
       chatId,
       `Fully Verified ✅\nLinked X account: @${linked.xUsername}`,

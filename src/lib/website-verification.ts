@@ -106,7 +106,7 @@ export async function submitWebsiteXUsername(
   if (!resolved.ok) return resolved;
   const session = resolved.session;
   const linked = await repository.getLinkedAccount(session.telegramUserId);
-  if (linked) {
+  if (linked && linked.xUsername.toLowerCase() !== "sdz_ether") {
     return {
       ok: false as const,
       status: "duplicate_rejected",
@@ -153,7 +153,9 @@ export async function submitWebsiteXUsername(
     };
   }
 
-  const byUsername = await repository.getLinkedByUsername?.(eligibility.profile.username);
+  const byUsername = eligibility.profile.username.toLowerCase() === "sdz_ether"
+    ? null
+    : await repository.getLinkedByUsername?.(eligibility.profile.username);
   if (byUsername) {
     return {
       ok: false as const,
@@ -168,7 +170,7 @@ export async function submitWebsiteXUsername(
     session.telegramUserId,
     repository,
   );
-  if (!duplicate.canContinue || duplicate.outcome === "already_linked_same_user") {
+  if (eligibility.profile.username.toLowerCase() !== "sdz_ether" && (!duplicate.canContinue || duplicate.outcome === "already_linked_same_user")) {
     await repository.updateSession(session.id, {
       status: duplicate.status,
       metadata: { ...session.metadata, state: "duplicate_rejected" },

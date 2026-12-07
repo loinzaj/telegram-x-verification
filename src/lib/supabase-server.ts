@@ -86,12 +86,12 @@ export class SupabaseServerRepository implements BotRepository {
     const safe = xUsername.replace(/^@/, "").replace(/[^A-Za-z0-9_]/g, "");
     if (!safe) return null;
     const rows = await this.request<Row[]>(
-      `x_accounts?select=x_user_id,x_username,username,telegram_user_id,linked_at&or=(x_username.ilike.${safe},username.ilike.${safe})&limit=1`,
+      `x_accounts?select=x_user_id,x_username,telegram_user_id,linked_at&x_username=ilike.${safe}&limit=1`,
     );
     const row = rows[0];
     return row ? {
       xUserId: String(row.x_user_id),
-      xUsername: String(row.x_username ?? row.username ?? safe),
+      xUsername: String(row.x_username ?? safe),
       telegramUserId: Number(row.telegram_user_id),
       linkedAt: new Date(String(row.linked_at ?? Date.now())),
     } : null;
@@ -181,22 +181,20 @@ export class SupabaseServerRepository implements BotRepository {
           x_user_id: input.xUserId,
           telegram_user_id: input.telegramUserId,
           x_username: input.xUsername,
-          username: input.xUsername,
           x_display_name: input.xDisplayName,
-          display_name: input.xDisplayName,
           x_created_at: input.xCreatedAt.toISOString(),
-          account_created_at: input.xCreatedAt.toISOString(),
+          x_followers_count: 0,
           x_is_protected: input.xIsProtected,
-          is_protected: input.xIsProtected,
-          verification_status: "fully_verified",
+          verification_status: "verified",
           ownership_verified_at: input.ownershipVerifiedAt.toISOString(),
           linked_at: new Date().toISOString(),
-          telegram_linked_at: new Date().toISOString(),
           last_checked_at: new Date().toISOString(),
         },
       });
-    } catch {
-      return this.checkDuplicate(input.xUserId, input.telegramUserId);
+    } catch (error) {
+      const after = await this.checkDuplicate(input.xUserId, input.telegramUserId).catch(() => "available" as const);
+      if (after !== "available") return after;
+      throw error;
     }
     await this.updateSession(input.verificationSessionId, {
       status: "fully_verified",

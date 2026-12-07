@@ -54,7 +54,7 @@ export async function POST(request: Request) {
     void txid;
     return NextResponse.json({
       ok: true,
-      message: "0.012 USDC sent successfully ✅",
+      message: "Reward send successful ✅",
     });
   } catch (error) {
     console.error("Reward claim failed:", error instanceof Error ? error.message : "unknown");

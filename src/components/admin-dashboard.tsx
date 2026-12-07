@@ -210,6 +210,9 @@ export function AdminDashboard() {
             Purchases are always manual. Automatic top-ups are never enabled.
           </p>
           <div className="mt-5 flex flex-wrap gap-3">
+            <button type="button" className="btn-primary" onClick={() => void adminAction("/api/admin/webhook", {})}>
+              Set Telegram Webhook
+            </button>
             <button type="button" className="btn-primary" onClick={() => void adminAction("/api/admin/credits/check", {})}>
               Check balance / Resume
             </button>

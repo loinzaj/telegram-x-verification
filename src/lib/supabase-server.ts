@@ -105,6 +105,23 @@ export class SupabaseServerRepository implements BotRepository {
   }
 
 
+  async getLastFailedEligibilityCheckAt(telegramUserId: number): Promise<Date | null> {
+    const rows = await this.request<Row[]>(
+      `verification_sessions?select=metadata&telegram_user_id=eq.${telegramUserId}&order=created_at.desc&limit=10`,
+    );
+    let latest: Date | null = null;
+    for (const row of rows) {
+      const metadata = row.metadata;
+      if (!metadata || typeof metadata !== "object" || Array.isArray(metadata)) continue;
+      const value = (metadata as Record<string, unknown>).lastFailedEligibilityCheckAt;
+      if (typeof value !== "string") continue;
+      const date = new Date(value);
+      if (Number.isNaN(date.getTime())) continue;
+      if (!latest || date.getTime() > latest.getTime()) latest = date;
+    }
+    return latest;
+  }
+
   async getSessionByWebsiteTokenHash(websiteTokenHash: string) {
     const rows = await this.request<Row[]>(
       `verification_sessions?select=id,telegram_user_id,status,submitted_x_username,x_user_id,x_username,metadata,expires_at,website_token_expires_at,website_token_used_at&website_token_hash=eq.${encodeURIComponent(websiteTokenHash)}&limit=1`,

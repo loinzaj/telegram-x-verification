@@ -53,6 +53,7 @@ export interface BotRepository
   getLinkedAccount(telegramUserId: number): Promise<LinkedAccount | null>;
   getLinkedByUsername?(xUsername: string): Promise<(LinkedAccount & { telegramUserId: number }) | null>;
   getLatestSession(telegramUserId: number): Promise<BotSession | null>;
+  getLastFailedEligibilityCheckAt?(telegramUserId: number): Promise<Date | null>;
   createSession(input: {
     telegramUserId: number;
     websiteTokenHash: string;
@@ -81,6 +82,8 @@ export interface BotHandlerDeps {
   appBaseUrl?: string;
   now?: () => Date;
 }
+
+export const ELIGIBILITY_CHECK_LOCK_MS = 10 * 60_000;
 
 const CHOICE_BUTTONS: InlineKeyboardButton[][] = [[
   { text: "Verify by Bot", callback_data: "verify_by_bot" },
@@ -255,6 +258,12 @@ async function startVerification(
   );
 }
 
+function parseDate(value: unknown): Date | null {
+  if (typeof value !== "string") return null;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
 async function handleUsername(
   session: BotSession,
   submitted: string,
@@ -263,6 +272,23 @@ async function handleUsername(
   deps: BotHandlerDeps,
   now: Date,
 ): Promise<void> {
+  const lastFailedAt =
+    (await deps.repository.getLastFailedEligibilityCheckAt?.(user.id).catch(() => null)) ??
+    parseDate(session.metadata.lastFailedEligibilityCheckAt);
+  if (lastFailedAt) {
+    const remainingMs = lastFailedAt.getTime() + ELIGIBILITY_CHECK_LOCK_MS - now.getTime();
+    if (remainingMs > 0) {
+      const totalSeconds = Math.ceil(remainingMs / 1000);
+      const minutes = Math.floor(totalSeconds / 60);
+      const seconds = totalSeconds % 60;
+      await deps.messenger.sendMessage(
+        chatId,
+        `Please wait ${minutes} min ${seconds} sec, then click Check again. Repeated checks are locked for 10 minutes after a failed check.`,
+        [[{ text: "Check", callback_data: `check_follow:${session.id}` }]],
+      );
+      return;
+    }
+  }
   const settings = await deps.repository.getSettings();
   if (settings.apiVerificationPaused) {
     await deps.messenger.sendMessage(
@@ -292,6 +318,9 @@ async function handleUsername(
     metadata: {
       ...session.metadata,
       state: eligibility.eligible ? "awaiting_ownership" : "eligibility_failed",
+      ...(eligibility.eligible
+        ? {}
+        : { lastFailedEligibilityCheckAt: now.toISOString() }),
     },
   });
 

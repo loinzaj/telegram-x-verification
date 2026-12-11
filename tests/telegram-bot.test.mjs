@@ -23,6 +23,7 @@ function update(text, extra = {}) {
 function setup() {
   const sent = [];
   let session = null;
+  let lastFailedAt = null;
   let challenge = null;
   const calls = { claim: 0, issue: 0 };
   const repository = {
@@ -37,6 +38,7 @@ function setup() {
     },
     async getLinkedAccount() { return null; },
     async getLatestSession() { return session; },
+    async getLastFailedEligibilityCheckAt() { return lastFailedAt; },
     async createSession() {
       session = {
         id: "session-1",
@@ -58,6 +60,9 @@ function setup() {
         xUsername: patch.x_username ?? session.xUsername,
         metadata: patch.metadata ?? session.metadata,
       };
+      if (patch.metadata?.lastFailedEligibilityCheckAt) {
+        lastFailedAt = new Date(patch.metadata.lastFailedEligibilityCheckAt);
+      }
     },
     async checkDuplicate() { return "available"; },
     async claimVerifiedXAccount() {
@@ -181,4 +186,51 @@ test("Supabase adapter uses service-role headers and duplicate query", async () 
   assert.match(seen.url, /\/rest\/v1\/x_accounts\?/);
   assert.equal(seen.init.headers.apikey, "service-role-test");
   assert.equal(seen.init.headers.Authorization, "Bearer service-role-test");
+});
+
+test("failed check locks repeat Check for 10 minutes with no API call", async () => {
+  const ctx = setup();
+  let current = NOW;
+  ctx.deps.now = () => current;
+  let profileCalls = 0;
+  let followCalls = 0;
+  const origProfile = ctx.deps.api.getProfileByUsername;
+  ctx.deps.api.getProfileByUsername = async (...a) => { profileCalls += 1; return origProfile(...a); };
+  ctx.deps.api.checkFollowRelationship = async () => {
+    followCalls += 1;
+    return { following: false, followedBy: false };
+  };
+  const cb = (data, id) => ({
+    update_id: id,
+    callback_query: { id: `cb${id}`, from: { id: 111, first_name: "Alice" }, message: { message_id: id, chat: { id: 111, type: "private" } }, data },
+  });
+
+  await handleTelegramUpdate(cb("verify_by_bot", 10), ctx.deps);
+  await handleTelegramUpdate(update("@alice"), ctx.deps);
+  await handleTelegramUpdate(cb("check_follow:session-1", 11), ctx.deps);
+  assert.match(ctx.sent.at(-1).text, /follow hoi nai/);
+  assert.equal(profileCalls, 1);
+  assert.equal(followCalls, 1);
+
+  // Repeat Check inside the window: locked, no API call.
+  current = new Date(NOW.getTime() + 3 * 60_000);
+  await handleTelegramUpdate(cb("check_follow:session-1", 12), ctx.deps);
+  assert.match(ctx.sent.at(-1).text, /Please wait 7 min 0 sec, then click Check again/);
+  assert.equal(profileCalls, 1);
+  assert.equal(followCalls, 1);
+
+  // New session + username resubmission does not bypass the lock.
+  await handleTelegramUpdate(cb("verify_by_bot", 13), ctx.deps);
+  await handleTelegramUpdate(update("@alice"), ctx.deps);
+  await handleTelegramUpdate(cb("check_follow:session-1", 14), ctx.deps);
+  assert.match(ctx.sent.at(-1).text, /Please wait/);
+  assert.equal(profileCalls, 1);
+  assert.equal(followCalls, 1);
+
+  // After 10 minutes the check runs again.
+  current = new Date(NOW.getTime() + 10 * 60_000 + 1000);
+  await handleTelegramUpdate(cb("check_follow:session-1", 15), ctx.deps);
+  assert.match(ctx.sent.at(-1).text, /follow hoi nai/);
+  assert.equal(profileCalls, 2);
+  assert.equal(followCalls, 2);
 });
